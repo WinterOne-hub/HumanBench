@@ -10,7 +10,7 @@ AI 好不好用，用过的人说了算。
 
 浏览和分享无需登录。选中模型填写评价后，在 GitHub 登录并确认创建 Issue。请保留预填标题和正文前两行。账号、分数、使用信息及评语都会公开，请勿填写隐私信息。每个 GitHub 账号对每个模型版本只计最新有效的一票，改分请重新提交。关闭最新 Issue 即可撤票，原文仍公开可见。
 
-公开版不含演示票，也无需配置数据库或 OAuth。页面通过 GitHub 公开接口读取评价，打开页面、切回标签页及每五分钟检查更新，受接口缓存与匿名访问频率限制。适合小规模试用。
+公开版不含演示票，也无需配置数据库或 OAuth。页面通过 GitHub 公开接口读取评价，打开页面、切回标签页及每五分钟检查更新，受接口缓存与匿名访问频率限制。实时读取失败时，自动显示上一次部署时经校验的公开评分及同步时间。适合小规模试用。
 
 [GitHub Actions](.github/workflows/pages.yml) 计划每小时第 17 分钟同步 OpenRouter 模型与 Epoch AI 的 8 项测试成绩，也支持手动运行。主分支推送时自动构建。上游数据更新可能有延迟，下载或校验失败时沿用上一次成功部署。新测试集或无法按版本匹配的模型需手动适配。
 
@@ -63,7 +63,7 @@ npm run test:ui
 
 项目使用 Next.js、React、TypeScript、CSS 和 SVG。站点、评分算法与数据库结构放在同一仓库，运营数据独立存储。项目尚未选定开源许可证。没有广告、支付或付费排名。
 
-[首页插图及提示词](docs/illustration.md) · [模型图标授权说明](public/logos/LICENSE.txt) · [Inter](https://rsms.me/inter/) · [Lucide](https://lucide.dev/)
+[早期插图及提示词](docs/illustration.md) · [模型图标授权说明](public/logos/LICENSE.txt) · [Inter](https://rsms.me/inter/) · [Lucide](https://lucide.dev/)
 
 
 ## 更新与归档

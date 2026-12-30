@@ -282,6 +282,12 @@ export function Provider({ children }: { children: React.ReactNode }) {
         setScene,
       }}
     >
+      {!failed && records.asOf && (
+        <div role="status" style={{ textAlign: 'center', padding: 6, fontSize: 13, background: '#eff4ff' }}>
+          {t('GitHub 实时读取暂不可用，评分更新于 ', 'Live GitHub data unavailable. Ratings as of ')}
+          {new Date(records.asOf).toLocaleString(en ? 'en-US' : 'zh-CN')}
+        </div>
+      )}
       {failed && (
         <div className="alert">
           {t('评价加载失败，请检查存储或网络设置。', 'Unable to load reviews. Check storage or connection.')}{' '}

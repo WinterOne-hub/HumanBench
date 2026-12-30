@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  issues: read
 concurrency:
   group: humanbench-pages
   cancel-in-progress: false
@@ -15,10 +16,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -27,7 +28,12 @@ jobs:
       - name: Fetch OpenRouter and Epoch AI, then export
         id: export
         run: npm run pages:sync
-      - uses: actions/upload-pages-artifact@v4
+      - name: Snapshot validated public ratings
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE: ${{ steps.export.outputs.site }}
+        run: node scripts/ratings.mjs "$SITE"
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ steps.export.outputs.site }}
   deploy:
@@ -41,4 +47,4 @@ jobs:
       url: ${{ steps.publish.outputs.page_url }}
     steps:
       - id: publish
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

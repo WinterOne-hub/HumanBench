@@ -1,7 +1,7 @@
 import type { Entry, Review } from './catalog';
 import { isEntry } from './catalog';
 import { createClient } from '@supabase/supabase-js';
-import { repository, fetchVotes } from './github';
+import { base, repository, fetchVotes } from './github';
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 export const demo = !repository && !url && !key;
@@ -11,14 +11,28 @@ export const supabase =
     ? createClient(url, key, { auth: { flowType: 'pkce' } })
     : null;
 
-export type Records = { reviews: Review[]; history: Review[] };
+export type Records = { reviews: Review[]; history: Review[]; asOf?: number };
 export const empty: Records = { reviews: [], history: [] };
 export function readLocal(): Records {
   const result: Records = JSON.parse(localStorage.getItem(localKey) || 'null') ?? empty;
   return { reviews: result.reviews.filter(isEntry), history: result.history.filter(isEntry) };
 }
 export async function loadRecords(user: string | null): Promise<Records> {
-  if (repository) return { reviews: await fetchVotes(), history: [] };
+  if (repository) {
+    try {
+      return { reviews: await fetchVotes(), history: [] };
+    } catch {
+      const res = await fetch(base + '/ratings.json', {
+        cache: 'no-cache',
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!res.ok) throw Error('Unavailable snapshot');
+      const { reviews, asOf } = await res.json();
+      if (!Number.isFinite(asOf) || !Array.isArray(reviews) || !reviews.every(isEntry))
+        throw Error('Invalid snapshot');
+      return { reviews, asOf, history: [] };
+    }
+  }
   if (demo) return readLocal();
   if (!supabase) throw new Error('Missing Supabase settings');
   const reviews: Review[] = [];

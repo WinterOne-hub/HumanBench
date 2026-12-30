@@ -7,12 +7,15 @@ const browser = await chromium.launch({ channel: 'chrome' });
 try {
   const p = await browser.newPage();
   p.setDefaultTimeout(6000);
+  let limited = false;
   const votes = [],
     errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.route('**/*', (r) => {
     const url = r.request().url();
-    if (url.startsWith('https://api.github.com/repos/')) return r.fulfill({ json: votes });
+    if (url.startsWith('https://api.github.com/repos/'))
+      return r.fulfill(limited ? { status: 403 } : { json: votes });
+    if (url === base + 'ratings.json') return r.fulfill({ json: { asOf: Date.now(), reviews: [] } });
     if (!url.startsWith(base)) return r.abort();
     const path = out + '/' + decodeURIComponent(new URL(url).pathname.slice('/HumanBench/'.length));
     return r.fulfill({ path: path.endsWith('/') ? path + 'index.html' : path }).catch(() => r.abort());
@@ -61,6 +64,10 @@ try {
   assert.notEqual(await stats.innerText(), empty);
   votes[1].state = 'closed';
   await p.reload({ waitUntil: 'networkidle' });
+  assert.equal(await stats.innerText(), empty);
+  limited = true;
+  await p.reload({ waitUntil: 'networkidle' });
+  await p.getByText(/评分更新于/).waitFor();
   assert.equal(await stats.innerText(), empty);
   assert.deepEqual(errors, []);
   console.log('Pages links, GitHub drafts, vote replacement and withdrawal passed');
