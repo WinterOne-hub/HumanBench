@@ -10,7 +10,7 @@ export function Share() {
   const { selected, scene, range, t } = useApp();
   const [copied, set] = useState(false);
   const url = new URL(location.pathname, location.origin);
-  if (path === '/benchmarks') {
+  if (path === '/benchmarks' || path.startsWith('/benchmarks/')) {
     const q = new URLSearchParams(location.search);
     const set = q.get('set');
     if (q.has('both')) url.searchParams.set('both', q.get('both') === '1' ? '1' : '0');
@@ -30,7 +30,7 @@ export function Share() {
   const title =
     'HumanBench · ' +
     (names ||
-      (path === '/benchmarks' ? t('测试集排名', 'Benchmarks') : '') ||
+      (path === '/benchmarks' || path.startsWith('/benchmarks/') ? t('测试集排名', 'Benchmarks') : '') ||
       t('AI 模型口碑榜', 'AI model rankings')) +
     (demo ? t('（演示）', ' (Demo)') : '');
   const link = encodeURIComponent(url.href),

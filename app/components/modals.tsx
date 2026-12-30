@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { ChevronRight, Search, Star, X } from 'lucide-react';
 import { byId, channels, durations, findModels, scenarios, type Entry, type Use } from '@/lib/catalog';
 import { Login, Share } from './access';
-import { repository } from '@/lib/github';
+import { repository, direct } from '@/lib/github';
 import { demo } from '@/lib/store';
 import { priorWeight } from '@/lib/scoring';
 import { useApp } from './context';
@@ -104,7 +104,7 @@ function Rules() {
   );
 }
 function Form({ id, back }: { id: string; back: () => void }) {
-  const { t, en, reviews, scene, ready, save } = useApp();
+  const { t, en, reviews, scene, ready, save, signIn, user } = useApp();
   const old = reviews.find((r) => r.model_id === id && r.mine);
   const [stars, rate] = useState(old?.stars ?? 0);
   const [hover, hoverOn] = useState(0);
@@ -125,6 +125,10 @@ function Form({ id, back }: { id: string; back: () => void }) {
       className="review-form"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (direct && !user) {
+          await signIn();
+          return;
+        }
         if (!stars || !scenario) return fail(t('请选择星级和使用场景', 'Choose a rating and a use case'));
         const fd = new FormData(e.currentTarget);
         const value: Entry = {
@@ -142,7 +146,12 @@ function Form({ id, back }: { id: string; back: () => void }) {
         fail('');
         try {
           await save(id, value);
-        } catch {
+        } catch (err) {
+          if (err instanceof Error && err.message === 'expired') {
+            wait(false);
+            fail(t('登录已过期，请重新登录，草稿已保留。', 'Sign in again. Your draft is preserved.'));
+            return;
+          }
           fail(
             t(
               '保存失败，请检查浏览器存储或网络后重试。',
@@ -277,10 +286,15 @@ function Form({ id, back }: { id: string; back: () => void }) {
       </label>
       {repository && (
         <p className="note">
-          {t(
-            '下一步会打开 GitHub。确认提交 Issue 后，你的账号、评分、使用信息和评语将公开。请勿填写隐私信息。',
-            'Confirm the issue on GitHub. Your username, rating, usage details and comment will be public. Do not include personal data.',
-          )}
+          {direct
+            ? t(
+                '发布后将以你的 GitHub 账号创建公开 Issue，包含评分、使用信息和评语。请勿填写隐私信息。',
+                'Publishing creates a public GitHub issue with your rating, usage details and comment. Do not include private information.',
+              )
+            : t(
+                '下一步会打开 GitHub。确认提交 Issue 后，你的账号、评分、使用信息和评语将公开。请勿填写隐私信息。',
+                'Confirm the issue on GitHub. Your username, rating, usage details and comment will be public. Do not include personal data.',
+              )}
         </p>
       )}
       {error && (
@@ -291,16 +305,26 @@ function Form({ id, back }: { id: string; back: () => void }) {
       <div className="form-foot">
         <span>
           {repository
-            ? t('仅需 GitHub 账号', 'GitHub account only')
+            ? direct && user
+              ? '@' + user
+              : t('仅需 GitHub 账号', 'GitHub account only')
             : demo
               ? t('演示版，仅保存在本机', 'Demo · Saved on this device')
               : t('评价将公开展示', 'Reviews are public')}
         </span>
-        <button className="button yellow" disabled={busy || (!repository && !ready)}>
+        <button
+          className="button yellow"
+          formNoValidate={direct && !user}
+          disabled={busy || (!repository && !ready)}
+        >
           {busy
             ? '…'
             : repository
-              ? t('前往 GitHub 确认 ↗', 'Continue on GitHub ↗')
+              ? direct
+                ? user
+                  ? t('发布评价', 'Publish review')
+                  : t('GitHub 登录', 'Sign in with GitHub')
+                : t('前往 GitHub 确认 ↗', 'Continue on GitHub ↗')
               : old
                 ? t('保存修改', 'Save changes')
                 : demo

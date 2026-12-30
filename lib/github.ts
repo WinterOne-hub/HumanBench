@@ -98,3 +98,36 @@ export async function fetchVotes(repo = repository, request = fetch) {
   }
   return fromIssues(items);
 }
+export const direct = !!repository && process.env.NEXT_PUBLIC_HB_AUTH === '1';
+export async function account() {
+  const res = await fetch('/api/github/session', { cache: 'no-store' });
+  if (!res.ok) throw Error('Session unavailable');
+  return (await res.json()).login as string | null;
+}
+export function loginPopup() {
+  const popup = window.open('/api/github/start', '_blank', 'popup,width=550,height=720');
+  if (!popup) throw Error('Popup blocked');
+  return new Promise<string>((resolve, reject) => {
+    const end = Date.now() + 600000;
+    const timer = setInterval(async () => {
+      try {
+        const login = await account();
+        if (login) {
+          clearInterval(timer);
+          return resolve(login);
+        }
+      } catch {}
+      if (Date.now() > end) {
+        clearInterval(timer);
+        reject(Error('Sign in cancelled'));
+      }
+    }, 2000);
+  });
+}
+export async function authPost(action: 'vote' | 'logout', value?: Entry) {
+  return fetch('/api/github/' + action, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(value || {}),
+  });
+}

@@ -102,7 +102,11 @@ export function register(items: Omit<Model, 'provider'>[]) {
 }
 register([...snapshot]);
 export function findModels(term: string) {
-  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
+  const norm = (s: string) =>
+    s
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/[^a-z0-9\u4e00-\u9fff]/g, '');
   const aliases: Partial<Record<Brand, string>> = {
     openai: 'ChatGPT',
     deepseek: '深度求索',
@@ -110,12 +114,39 @@ export function findModels(term: string) {
     qwen: '通义千问阿里',
     doubao: '豆包字节',
     zhipu: '智谱',
-    gemini: '谷歌',
+    gemini: '谷歌 双子座',
+    claude: '克劳德',
+    baidu: '百度 文心',
+    xiaomi: '小米',
+    tencent: '腾讯 混元',
+    grok: '格罗克',
     minimax: '海螺',
   };
-  return models
-    .filter((m) => !archived.has(m.id))
-    .filter((m) => norm(m.name + ' ' + m.provider + ' ' + (aliases[m.brand] ?? '')).includes(norm(term)));
+  const parts = term.trim().split(/\s+/).map(norm).filter(Boolean);
+  const target = norm(term);
+  const active = models.filter((m) => !archived.has(m.id));
+  if (!target) return active;
+  return active
+    .flatMap((m) => {
+      const name = norm(m.name);
+      const haystack = norm([m.name, m.provider, m.id, m.source, m.brand, aliases[m.brand]].join(' '));
+      if (!parts.every((part) => haystack.includes(part))) return [];
+      return [
+        {
+          m,
+          rank:
+            name === target || norm(m.id) === target
+              ? 0
+              : name.startsWith(target)
+                ? 1
+                : name.includes(target)
+                  ? 2
+                  : 3,
+        },
+      ];
+    })
+    .sort((a, b) => a.rank - b.rank || (b.m.created ?? 0) - (a.m.created ?? 0))
+    .map((x) => x.m);
 }
 export interface Entry {
   model_id: string;

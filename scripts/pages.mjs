@@ -16,6 +16,8 @@ const target = resolve('node_modules/next/dist/bin/next');
 const env = {
   ...process.env,
   NEXT_PUBLIC_HB_REPO: repo,
+  NEXT_PUBLIC_HB_AUTH: '0',
+  HB_ORIGIN: '',
   NEXT_PUBLIC_HB_BASE: base,
   NEXT_PUBLIC_SUPABASE_URL: '',
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: '',

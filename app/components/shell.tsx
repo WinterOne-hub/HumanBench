@@ -2,14 +2,15 @@
 import { ArrowRight, Share2, Globe2, PenLine, Search, UserRound, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { repository, mineUrl } from '@/lib/github';
+import { repository, mineUrl, direct } from '@/lib/github';
 import { byId } from '@/lib/catalog';
 import { demo } from '@/lib/store';
 import { Logo, Wordmark } from './ui';
 import { useApp } from './context';
 import { Modals } from './modals';
 export default function Shell({ children }: { children: React.ReactNode }) {
-  const { en, t, toggleLanguage, user, open, write, selected, setSelected, toggle } = useApp();
+  const { en, t, toggleLanguage, user, signIn, signOut, open, write, selected, setSelected, toggle } =
+    useApp();
   const path = usePathname().replace(/\/$/, '') || '/';
   const profile = demo || user;
   const showBar = path !== '/compare' && selected.length > 0;
@@ -29,7 +30,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 href={href}
                 key={href}
                 aria-current={
-                  (href === '/' ? path === '/' || path.startsWith('/model') : path === href)
+                  (
+                    href === '/'
+                      ? path === '/' || path.startsWith('/model')
+                      : path === href || path.startsWith(href + '/')
+                  )
                     ? 'page'
                     : undefined
                 }
@@ -70,7 +75,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               <PenLine size={16} strokeWidth={2.2} />
               {t('写评价', 'Review')}
             </button>
-            {repository ? (
+            {direct && (
+              <button className="login" onClick={user ? signOut : signIn} title={user || 'GitHub'}>
+                {user ? t('退出', 'Sign out') : t('GitHub 登录', 'Sign in')}
+              </button>
+            )}
+            {repository && (!direct || user) ? (
               <a
                 className="account"
                 target="_blank"
@@ -81,7 +91,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               >
                 <UserRound size={19} />
               </a>
-            ) : profile ? (
+            ) : direct ? null : profile ? (
               <Link
                 className="account"
                 href="/me"
@@ -106,6 +116,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             ? t('预览版 · 示例数据仅供体验', 'Preview · Illustrative data only')
             : t('人类用户的 AI 体验社区', 'AI reviews by people')}
         </span>
+        {repository && <a href={'https://github.com/' + repository}>GitHub</a>}
         {demo && <button onClick={() => open({ kind: 'login' })}>{t('登录预览', 'Sign in preview')}</button>}
         <button onClick={() => open({ kind: 'rules' })}>{t('评分规则', 'How scoring works')}</button>
       </footer>

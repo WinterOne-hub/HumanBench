@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import type { Entry, Review, Scenario } from '@/lib/catalog';
-import { repository, issueDraft } from '@/lib/github';
+import { repository, issueDraft, direct, account, loginPopup, authPost } from '@/lib/github';
 import { byId, register, scenarios, archived, models } from '@/lib/catalog';
 import { ballots, dayOf, summarize } from '@/lib/scoring';
 import type { Bucket, Range, Stats } from '@/lib/scoring';
@@ -25,6 +25,8 @@ type Context = {
   history: Review[];
   data: Bucket[];
   user: string | null;
+  signIn: () => Promise<void>;
+  signOut: () => Promise<void>;
   ready: boolean;
   open: (v: Modal | null) => void;
   modal: Modal | null;
@@ -54,7 +56,7 @@ export function Provider({ children }: { children: React.ReactNode }) {
   const [stamp, stampAt] = useState(0);
   const [offline, setOffline] = useState(false);
   const sync = repository
-    ? 'OpenRouter · ' + process.env.NEXT_PUBLIC_HB_DATE
+    ? 'OpenRouter · ' + (process.env.NEXT_PUBLIC_HB_DATE || t('目录快照', 'Catalog snapshot'))
     : offline
       ? t('离线目录', 'Cached')
       : stamp
@@ -162,6 +164,10 @@ export function Provider({ children }: { children: React.ReactNode }) {
       if (event !== 'TOKEN_REFRESHED') queueMicrotask(() => callback(session?.user.id ?? null));
     });
     if (!auth) callback(null);
+    if (direct)
+      void account()
+        .then(setUser)
+        .catch(() => setUser(null));
     let lastCheck = Date.now();
     function checkVotes() {
       if (repository && !document.hidden && Date.now() - lastCheck >= 15000) {
@@ -234,8 +240,46 @@ export function Provider({ children }: { children: React.ReactNode }) {
     if (!repository && !demo && !user) open({ kind: 'login' });
     else open({ kind: 'write', id });
   }
+  async function signIn() {
+    try {
+      setUser(await loginPopup());
+    } catch {
+      toast(t('登录未完成，请允许弹窗后重试', 'Sign-in incomplete. Allow popups and retry.'));
+    }
+  }
+  async function signOut() {
+    try {
+      if (!(await authPost('logout')).ok) throw Error();
+      setUser(null);
+    } catch {
+      toast(t('退出失败，请重试', 'Sign-out failed. Try again.'));
+    }
+  }
   async function save(model: string, value: Entry | null) {
     if (repository && value) {
+      if (direct) {
+        const res = await authPost('vote', { ...value, nickname: user || '' });
+        if (res.status === 401) {
+          setUser(null);
+          throw Error('expired');
+        }
+        if (!res.ok) throw Error('Submission failed');
+        const { review } = (await res.json()) as { review: Review };
+        ++counter.current;
+        setRecords((prev) => ({
+          ...prev,
+          reviews: [
+            review,
+            ...prev.reviews.filter((r) => r.model_id !== model || r.nickname !== review.nickname),
+          ],
+        }));
+        setNow(Date.now());
+        setReady(true);
+        setFailed(false);
+        open(null);
+        toast(t('评价已发布', 'Review published'));
+        return;
+      }
       const link = issueDraft(value);
       window.open(link, '_blank', 'noopener,noreferrer');
       open(null);
@@ -267,6 +311,8 @@ export function Provider({ children }: { children: React.ReactNode }) {
         reviews,
         history: records.history,
         user,
+        signIn,
+        signOut,
         ready,
         modal,
         open,
